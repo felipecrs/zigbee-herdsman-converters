@@ -2853,6 +2853,22 @@ const yijaM8ProWeatherCondition = {
     storm: 143,
 };
 
+// 12 raw bytes: six big-endian 16-bit values, one per 1 m band from 0-1 m to 5-6 m.
+const radarBandValuesFrom = (v: Buffer) => Array.from({length: v.length / 2}, (_, i) => v.readUInt16BE(i * 2));
+const radarBandValues: Tuya.ValueConverterSingle = {
+    from: radarBandValuesFrom,
+    to: (v: unknown) => {
+        if (!Array.isArray(v) || v.length !== 6 || !v.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffff)) {
+            throw new Error("Expected a list of 6 integers between 0 and 65535");
+        }
+        const buffer = Buffer.alloc(12);
+        for (const [i, n] of v.entries()) {
+            buffer.writeUInt16BE(n, i * 2);
+        }
+        return [...buffer];
+    },
+};
+
 export const definitions: DefinitionWithExtend[] = [
     {
         fingerprint: [{modelID: "TS0601", manufacturerName: "_TZE204_wo2axd51"}],
@@ -17233,6 +17249,43 @@ export const definitions: DefinitionWithExtend[] = [
                 .withValueMax(600)
                 .withValueStep(10)
                 .withDescription("Breath detection min distance"),
+            e
+                .enum("mode", ea.STATE_SET, ["day", "night"])
+                .withDescription("Day or night mode, as in the Tuya app (what each mode changes is unknown)"),
+            e
+                .enum("self_learning", ea.STATE_SET, ["start", "finish"])
+                .withDescription(
+                    "Learn the environmental noise, leave the area while it runs. Takes about a minute, then reports finish and rewrites the noise and threshold lists",
+                )
+                .withCategory("config"),
+            e
+                .binary("restore_factory_setting", ea.STATE_SET, true, false)
+                .withDescription("Reset the noise and threshold lists to their factory values. The sensitivities, distances and mode are not changed")
+                .withCategory("config"),
+            e
+                .list("move_noise", ea.STATE, e.numeric("band", ea.STATE))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Move noise floor of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("diagnostic"),
+            e
+                .list("move_threshold", ea.STATE_SET, e.numeric("band", ea.STATE_SET).withValueMin(0).withValueMax(65535))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Move detection threshold of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("config"),
+            e
+                .list("breath_noise", ea.STATE, e.numeric("band", ea.STATE))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Breath noise floor of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("diagnostic"),
+            e
+                .list("breath_threshold", ea.STATE_SET, e.numeric("band", ea.STATE_SET).withValueMin(0).withValueMax(65535))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Breath detection threshold of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("config"),
         ],
         meta: {
             tuyaDatapoints: [
@@ -17246,6 +17299,13 @@ export const definitions: DefinitionWithExtend[] = [
                 [110, "movedistance_min", tuya.valueConverter.raw],
                 [111, "breathdistance_max", tuya.valueConverter.raw],
                 [112, "breathdistance_min", tuya.valueConverter.raw],
+                [114, "mode", tuya.valueConverterBasic.lookup({day: true, night: false})],
+                [116, "self_learning", tuya.valueConverterBasic.lookup({start: tuya.enum(0), finish: tuya.enum(1)})],
+                [117, "restore_factory_setting", tuya.valueConverter.raw],
+                [118, "move_noise", {from: radarBandValuesFrom}],
+                [119, "move_threshold", radarBandValues],
+                [120, "breath_noise", {from: radarBandValuesFrom}],
+                [121, "breath_threshold", radarBandValues],
             ],
         },
     },
