@@ -2853,6 +2853,22 @@ const yijaM8ProWeatherCondition = {
     storm: 143,
 };
 
+// 12 raw bytes: six big-endian 16-bit values, one per 1 m band from 0-1 m to 5-6 m.
+const radarBandValuesFrom = (v: Buffer) => Array.from({length: v.length / 2}, (_, i) => v.readUInt16BE(i * 2));
+const radarBandValues: Tuya.ValueConverterSingle = {
+    from: radarBandValuesFrom,
+    to: (v: unknown) => {
+        if (!Array.isArray(v) || v.length !== 6 || !v.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffff)) {
+            throw new Error("Expected a list of 6 integers between 0 and 65535");
+        }
+        const buffer = Buffer.alloc(12);
+        for (const [i, n] of v.entries()) {
+            buffer.writeUInt16BE(n, i * 2);
+        }
+        return [...buffer];
+    },
+};
+
 export const definitions: DefinitionWithExtend[] = [
     {
         fingerprint: [{modelID: "TS0601", manufacturerName: "_TZE204_wo2axd51"}],
@@ -17188,6 +17204,109 @@ export const definitions: DefinitionWithExtend[] = [
                 [112, "breathdistance_min", tuya.valueConverter.raw],
                 [116, "self_learning", tuya.valueConverterBasic.lookup({start: tuya.enum(0), stop: tuya.enum(1)})],
                 [117, "restore_factory_setting", tuya.valueConverter.raw],
+            ],
+        },
+    },
+    {
+        fingerprint: tuya.fingerprint("TS0601", ["_TZE284_qrguyh1k", "_TZE28C1000000_qrguyh1k"]),
+        model: "KE-0CC-220-Z",
+        vendor: "Tuya",
+        description: "24GHz mmWave human presence sensor",
+        // The distance (DP102) is only reported in answer to a dataQuery.
+        extend: [tuya.modernExtend.tuyaBase({dp: true, queryIntervalSeconds: 60})],
+        exposes: [
+            e.occupancy(),
+            e.illuminance(),
+            e.numeric("dis_current", ea.STATE).withUnit("cm").withDescription("Current detection distance"),
+            e.numeric("presence_delay", ea.STATE_SET).withUnit("s").withValueMin(0).withValueMax(1440).withDescription("Presence delay"),
+            e.numeric("movesensitivity", ea.STATE_SET).withValueMin(0).withValueMax(10).withDescription("Move sensitivity"),
+            e.numeric("breathsensitivity", ea.STATE_SET).withValueMin(0).withValueMax(10).withDescription("Breath sensitivity"),
+            e
+                .numeric("movedistance_max", ea.STATE_SET)
+                .withUnit("cm")
+                .withValueMin(0)
+                .withValueMax(600)
+                .withValueStep(10)
+                .withDescription("Move detection max distance"),
+            e
+                .numeric("movedistance_min", ea.STATE_SET)
+                .withUnit("cm")
+                .withValueMin(0)
+                .withValueMax(600)
+                .withValueStep(10)
+                .withDescription("Move detection min distance"),
+            e
+                .numeric("breathdistance_max", ea.STATE_SET)
+                .withUnit("cm")
+                .withValueMin(0)
+                .withValueMax(600)
+                .withValueStep(10)
+                .withDescription("Breath detection max distance"),
+            e
+                .numeric("breathdistance_min", ea.STATE_SET)
+                .withUnit("cm")
+                .withValueMin(0)
+                .withValueMax(600)
+                .withValueStep(10)
+                .withDescription("Breath detection min distance"),
+            e
+                .enum("mode", ea.STATE_SET, ["day", "night"])
+                .withDescription("Day or night mode, as in the Tuya app (what each mode changes is unknown)"),
+            e
+                .enum("self_learning", ea.STATE_SET, ["start", "finish"])
+                .withDescription(
+                    "Learns the environmental noise, so leave the area while it runs. Takes about a minute, then reports finish and rewrites the noise and threshold lists",
+                )
+                .withCategory("config"),
+            e
+                .enum("restore_factory_setting", ea.SET, ["restore"])
+                .withDescription("Reset the noise and threshold lists to their factory values. The sensitivities, distances and mode are not changed")
+                .withCategory("config"),
+            e
+                .list("move_noise", ea.STATE, e.numeric("band", ea.STATE))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Move noise floor of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("diagnostic"),
+            e
+                .list("move_threshold", ea.STATE_SET, e.numeric("band", ea.STATE_SET).withValueMin(0).withValueMax(65535))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Move detection threshold of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("config"),
+            e
+                .list("breath_noise", ea.STATE, e.numeric("band", ea.STATE))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Breath noise floor of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("diagnostic"),
+            e
+                .list("breath_threshold", ea.STATE_SET, e.numeric("band", ea.STATE_SET).withValueMin(0).withValueMax(65535))
+                .withLengthMin(6)
+                .withLengthMax(6)
+                .withDescription("Breath detection threshold of each 1 m band, from 0-1 m to 5-6 m")
+                .withCategory("config"),
+        ],
+        meta: {
+            tuyaDatapoints: [
+                [12, "illuminance", tuya.valueConverter.raw],
+                [101, "occupancy", tuya.valueConverter.trueFalse0],
+                [102, "dis_current", tuya.valueConverter.raw],
+                [103, "presence_delay", tuya.valueConverter.raw],
+                [105, "movesensitivity", tuya.valueConverter.raw],
+                [107, "breathsensitivity", tuya.valueConverter.raw],
+                [109, "movedistance_max", tuya.valueConverter.raw],
+                [110, "movedistance_min", tuya.valueConverter.raw],
+                [111, "breathdistance_max", tuya.valueConverter.raw],
+                [112, "breathdistance_min", tuya.valueConverter.raw],
+                [114, "mode", tuya.valueConverterBasic.lookup({day: true, night: false})],
+                [116, "self_learning", tuya.valueConverterBasic.lookup({start: tuya.enum(0), finish: tuya.enum(1)})],
+                // The unit doesn't report this datapoint, so don't keep a state for it.
+                [117, "restore_factory_setting", tuya.valueConverterBasic.lookup({restore: true}), {optimistic: false}],
+                [118, "move_noise", {from: radarBandValuesFrom}],
+                [119, "move_threshold", radarBandValues],
+                [120, "breath_noise", {from: radarBandValuesFrom}],
+                [121, "breath_threshold", radarBandValues],
             ],
         },
     },
