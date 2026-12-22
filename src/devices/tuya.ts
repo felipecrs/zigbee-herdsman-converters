@@ -17255,11 +17255,11 @@ export const definitions: DefinitionWithExtend[] = [
             e
                 .enum("self_learning", ea.STATE_SET, ["start", "finish"])
                 .withDescription(
-                    "Learn the environmental noise, leave the area while it runs. Takes about a minute, then reports finish and rewrites the noise and threshold lists",
+                    "Learns the environmental noise, so leave the area while it runs. Takes about a minute, then reports finish and rewrites the noise and threshold lists",
                 )
                 .withCategory("config"),
             e
-                .binary("restore_factory_setting", ea.STATE_SET, true, false)
+                .binary("restore_factory_setting", ea.SET, true, false)
                 .withDescription("Reset the noise and threshold lists to their factory values. The sensitivities, distances and mode are not changed")
                 .withCategory("config"),
             e
