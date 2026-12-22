@@ -17259,7 +17259,7 @@ export const definitions: DefinitionWithExtend[] = [
                 )
                 .withCategory("config"),
             e
-                .binary("restore_factory_setting", ea.SET, true, false)
+                .enum("restore_factory_setting", ea.SET, ["restore"])
                 .withDescription("Reset the noise and threshold lists to their factory values. The sensitivities, distances and mode are not changed")
                 .withCategory("config"),
             e
@@ -17301,7 +17301,8 @@ export const definitions: DefinitionWithExtend[] = [
                 [112, "breathdistance_min", tuya.valueConverter.raw],
                 [114, "mode", tuya.valueConverterBasic.lookup({day: true, night: false})],
                 [116, "self_learning", tuya.valueConverterBasic.lookup({start: tuya.enum(0), finish: tuya.enum(1)})],
-                [117, "restore_factory_setting", tuya.valueConverter.raw],
+                // The unit doesn't report this datapoint, so don't keep a state for it.
+                [117, "restore_factory_setting", tuya.valueConverterBasic.lookup({restore: true}), {optimistic: false}],
                 [118, "move_noise", {from: radarBandValuesFrom}],
                 [119, "move_threshold", radarBandValues],
                 [120, "breath_noise", {from: radarBandValuesFrom}],
